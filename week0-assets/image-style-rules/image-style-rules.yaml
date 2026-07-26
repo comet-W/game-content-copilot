@@ -1,0 +1,171 @@
+# 配图风格规则 · Image Style Rules
+# 每平台定义画幅、风格关键词、构图规则、MJ/可灵 Prompt 骨架
+# 来源标注：[实战] = 王亦肖视觉风格设计验证 / [平台] = 平台通用规则 / [推断] = 待验证
+
+platforms:
+
+  xiaohongshu:
+    name: "小红书"
+    aspect_ratio: "3:4"
+    aspect_logic: "[平台] 小红书信息流以竖屏为主，3:4 占屏面积最大，点击率最高"
+
+    style_keywords:
+      - "暖色调"
+      - "高对比"
+      - "人物表情夸张/可爱"
+      - "大字标题叠加"
+      - "生活感/随手拍质感（非精修广告）"
+
+    composition_rules:
+      - "人物/角色居中或偏上 1/3"
+      - "底部 1/3 留白放大字标题"
+      - "文字用粗体白色+黑色描边，确保可读"
+      - "可加 emoji 装饰（🔥✨😱）但不遮挡主体"
+      - "[实战] 封面点击率逻辑：大字+人物表情+高对比=最高点击"
+
+    prompt_skeleton:
+      template: |
+        A {style} illustration of {game_character/scene},
+        {composition},
+        vertical 3:4 composition,
+        {color_palette},
+        space at bottom for bold text overlay,
+        {game_style} art style,
+        high contrast, eye-catching,
+        --ar 3:4 --niji 6
+      variables:
+        style: "cute / emotional / epic / cozy (per content type)"
+        composition: "character centered, looking at viewer / dynamic action pose"
+        color_palette: "warm tones with high saturation / cool tones for dramatic mood"
+        game_style: "anime / pixel art / realistic / chibi"
+
+    example_prompt:
+      - |
+        A cute emotional illustration of a female mage character,
+        character centered looking at viewer with surprised expression,
+        vertical 3:4 composition,
+        warm pink and gold color palette,
+        space at bottom for bold text overlay,
+        anime art style, high contrast, eye-catching,
+        --ar 3:4 --niji 6
+
+    differentiator: "小红书配图为'点击率'服务——不是最好看的图，而是最让人想点的图。大字+表情+高对比 > 精美无字"
+
+  bilibili:
+    name: "B站"
+    aspect_ratio: "16:9"
+    aspect_logic: "[平台] B站视频封面标准比例，横屏"
+
+    style_keywords:
+      - "标题党文字"
+      - "场景冲突/对比"
+      - "信息密度高"
+      - "可加数据/图表元素"
+      - "梗图/表情包风格可接受"
+
+    composition_rules:
+      - "左右分割或上下分割构图（对比/前after效果）"
+      - "大字标题居中或左上，必带【】或数字"
+      - "可加箭头/圈注/红框引导视线"
+      - "角色表情夸张（震惊/对比/无语）"
+      - "[推断] B站封面信息密度可高于小红书"
+
+    prompt_skeleton:
+      template: |
+        A {style} illustration of {game_scene/character},
+        {composition},
+        horizontal 16:9 composition,
+        {color_palette},
+        space for bold title text with brackets,
+        {game_style} art style,
+        high information density, dramatic,
+        --ar 16:9 --niji 6
+      variables:
+        style: "dramatic / analytical / epic / comedic"
+        composition: "split screen comparison / character with data overlay / action scene"
+        color_palette: "high contrast with bold accents / dark background with neon highlights"
+        game_style: "anime / pixel art / realistic / game screenshot style"
+
+    example_prompt:
+      - |
+        A dramatic split-screen illustration comparing two game characters,
+        left side showing buffed character glowing gold, right side showing nerfed character in shadow,
+        horizontal 16:9 composition,
+        dark background with gold and red accents,
+        space for bold title text with brackets at top,
+        anime art style, high contrast, dramatic,
+        --ar 16:9 --niji 6
+
+    differentiator: "B站配图为'信息量'服务——可以承载更多文字和数据，适合攻略/评测/对比类内容"
+
+  weibo:
+    name: "微博"
+    aspect_ratio: "1:1 或 16:9"
+    aspect_logic: "[平台] 微博信息流兼容方图和横图，方图在时间线更显眼"
+
+    style_keywords:
+      - "话题感"
+      - "简洁有力"
+      - "可带话题文字"
+      - "新闻速报感（版本更新类）"
+      - "互动引导（投票/抽奖感）"
+
+    composition_rules:
+      - "居中构图，信息简洁"
+      - "可叠加话题标签文字（#XX版本更新#）"
+      - "新闻速报类用纯色背景+大字"
+      - "角色/游戏 logo 居中"
+      - "[推断] 微博配图重'速度感'——版本更新第一时间发，图要快出"
+
+    prompt_skeleton:
+      template: |
+        A {style} illustration of {game_character/logo},
+        {composition},
+        square 1:1 composition,
+        {color_palette},
+        space for topic hashtag text overlay,
+        {game_style} art style,
+        clean, bold, eye-catching in timeline,
+        --ar 1:1 --niji 6
+      variables:
+        style: "news / announcement / celebratory / urgent"
+        composition: "centered character or logo / text-focused design"
+        color_palette: "brand colors / high contrast for timeline visibility"
+        game_style: "anime / pixel art / logo design / key art"
+
+    example_prompt:
+      - |
+        A celebratory announcement illustration of a game character in new skin,
+        character centered with dynamic pose,
+        square 1:1 composition,
+        brand blue and gold color palette,
+        space for topic hashtag text overlay at bottom,
+        anime art style, clean, bold, eye-catching,
+        --ar 1:1 --niji 6
+
+    differentiator: "微博配图为'话题'服务——图要配合话题标签，在时间线中快速传递信息"
+
+# ===== 通用规则 =====
+common_rules:
+  - "[实战] 配图 prompt 不是描述画面，是描述'符合平台点击逻辑的画面'"
+  - "每条内容生成 2-3 个配图 prompt，让用户选择"
+  - "prompt 必须包含画幅比例（--ar 参数）"
+  - "prompt 必须标注游戏风格（anime/pixel/realistic）"
+  - "首次出图可用率目标 ≥ 60%，若不达标需调优 prompt 模板"
+
+# ===== 游戏品类适配 =====
+category_adaptation:
+  MOBA:
+    style: "热血/竞技/角色立绘"
+    common_elements: "英雄全身立绘、技能特效、战绩面板、Tier List 图表"
+  erciyuan:
+    style: "二次元/情感/角色特写"
+    common_elements: "角色表情特写、抽卡画面、剧情截图、CP 互动"
+  indie:
+    style: "独立/像素/氛围感"
+    common_elements: "游戏截图、像素艺术、开发日志风格、Steam 商店页风格"
+
+# ===== 待构建者补充 =====
+# 1. 你在小红书运营中用过的最有效的配图风格是什么？补充为 [实战] 规则
+# 2. 每个品类你是否有已验证可用的 MJ/可灵 prompt？补充为 example
+# 3. 是否有某些配图风格在特定品类上效果特别好/特别差？
