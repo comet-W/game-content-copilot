@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { randomUUID } from "crypto";
 import { callLLM, getLLMConfig } from "@/lib/llm";
 import { buildSystemPrompt } from "@/lib/prompt-templates";
 import { recordGeneration, recordError } from "@/lib/metrics";
@@ -14,6 +13,14 @@ import type {
   PublishTip,
   ContentType,
 } from "@/lib/types";
+
+// 生成唯一 ID：优先用 Web Crypto 全局（Cloudflare Workers / 现代 Node 均支持），
+// 避免引入 Node 专属的 "crypto" 模块（Workers 无该模块会在模块加载时崩溃）。
+function uuid(): string {
+  const c = (globalThis as { crypto?: Crypto }).crypto;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  return "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
 
 // Vercel serverless 超时前置修复：生成约 35-40s，默认 10s 必超时，须显式放宽到 60s
 export const maxDuration = 60;
@@ -174,7 +181,7 @@ export async function POST(request: NextRequest) {
 
       // 记录监测（成本 + 计数）；usage 为 null 时不计成本
       const cost = usage ? recordGeneration(usage, llmConfig.model) : 0;
-      const resultId = randomUUID();
+      const resultId = uuid();
 
       const result: GenerateResult = {
         analysis,

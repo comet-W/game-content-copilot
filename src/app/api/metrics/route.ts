@@ -6,8 +6,9 @@ import { getTelemetrySnapshot } from "@/lib/telemetry";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json({
-    metrics: getMetricsSnapshot(),
-    telemetry: getTelemetrySnapshot(),
-  });
+  const [metrics, telemetry] = await Promise.all([
+    getMetricsSnapshot(),
+    getTelemetrySnapshot(),
+  ]);
+  return NextResponse.json({ metrics, telemetry });
 }

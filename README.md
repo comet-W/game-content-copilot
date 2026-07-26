@@ -1,9 +1,9 @@
 # GameContent Copilot · 游戏社区 AI 内容助手
 
 > **把游戏公告，一键变成 5 大平台的爆款内容包。**
-> 游戏垂类 × 多平台「人格切换」（非翻译）的 AI 内容生成工具 · 当前版本 v0.6
+> 游戏垂类 × 多平台「人格切换」（非翻译）的 AI 内容生成工具 · 当前版本 v0.7（Cloudflare Pages 兼容）
 
-![Next.js](https://img.shields.io/badge/Next.js-14-black) ![TypeScript](https://img.shields.io/badge/TypeScript-✓-blue) ![LLM](https://img.shields.io/badge/LLM-通义千问%20Qwen-green) ![Status](https://img.shields.io/badge/status-Vercel%20ready-success)
+![Next.js](https://img.shields.io/badge/Next.js-14-black) ![TypeScript](https://img.shields.io/badge/TypeScript-✓-blue) ![LLM](https://img.shields.io/badge/LLM-通义千问%20Qwen-green) ![Status](https://img.shields.io/badge/status-Cloudflare%20Pages%20ready-success)
 
 ---
 
@@ -54,7 +54,7 @@ GameContent Copilot 用「**正交模板架构**」（平台形态骨架 × 品�
 - **前端 / 全栈**：Next.js 14（App Router）+ TypeScript + Tailwind CSS
 - **LLM**：通义千问 Qwen（OpenAI 兼容 API），通过环境变量切换 provider
 - **核心架构**：正交模板引擎 `composePersona(平台骨架, 品类语气包)`，消除「平台×品类」组合爆炸
-- **状态持久化**：`metrics.ts` / `telemetry.ts` 文件持久化，解决 Next.js 路由间单例不共享
+- **状态持久化**：`metrics.ts` / `telemetry.ts` 经 `fs-safe` 尽力而为写入，Cloudflare 等无 FS 环境自动静默降级
 - **超时兜底**：`Promise.race(55s)` 绕过 undici fetch 不响应 AbortController 的挂起问题
 - **工程护栏**：`maxDuration=60`、单 IP 限流、LLM 失败降级重试一次
 
@@ -69,9 +69,11 @@ game-content-copilot/
 │       ├── types.ts                # 类型 + 枚举 + 标签
 │       ├── llm.ts                  # LLM 封装（多 provider，超时兜底）
 │       ├── prompt-templates.ts     # 正交模板引擎（核心）
-│       └── idea-library.ts         # 灵感库数据
+│       ├── idea-library.ts         # 灵感库数据
+│       └── fs-safe.ts             # 文件系统兼容层（Cloudflare 静默降级）
 ├── week0-assets/                   # 方法论资产（标题公式/模板/配图规则）
 ├── deploy.sh                       # 一键部署到 Vercel
+├── wrangler.toml                   # Cloudflare Pages 配置（nodejs_compat）
 ├── .env.local.example              # 环境变量模板
 └── README.md
 ```
@@ -103,35 +105,39 @@ DASHSCOPE_API_KEY=your_key     # 通义千问 API Key（必填）
 
 ---
 
-## ☁️ 部署到 Vercel（公网可访问）
+## ☁️ 部署
 
-已验证 `npm run build` 通过（`/` 静态预渲染 + `/api/*` 动态路由，完全适配 Vercel）。
+本项目已做 **Cloudflare Pages 兼容改造**（无顶层 `fs`/`crypto` 依赖，文件写入经 `fs-safe` 静默降级），可零改动部署到 Cloudflare Pages，且 **在中国大陆可直连**。
+
+### 方案 A（推荐，国内可达）：Cloudflare Pages
+
+免费 + 大陆通常可直连，从 GitHub 一键导入：
+
+1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**
+2. 选择仓库 `comet-W/game-content-copilot`
+3. Framework preset 选 **Next.js**（Cloudflare 会自动用 `@cloudflare/next-on-pages` 构建）
+4. Build command：`npm run pages:build`（已配置）；Output 由预设自动识别
+5. **环境变量**（Settings → Environment variables，Production 必填）：
+   - `LLM_PROVIDER=qwen`
+   - `DASHSCOPE_API_KEY=你的通义千问Key`
+6. 点 **Save and Deploy** → 获得 `https://<project>.pages.dev`，大陆可直接打开
+
+> 生成调用 Qwen 约 35–50s；Cloudflare Pages Functions 超时足够演示，若偶发超时属 LLM 端延迟，刷新重试即可。
+
+### 方案 B：Vercel（验证过，但大陆常被拦截）
 
 ```bash
 bash deploy.sh
-# 脚本会：检查 Node → 安装 Vercel CLI → vercel login → vercel --prod 部署
-# 部署后在 Vercel Dashboard 配置环境变量 LLM_PROVIDER + DASHSCOPE_API_KEY，Redeploy 一次即可
+# 部署后在 Vercel Dashboard 配置环境变量 LLM_PROVIDER + DASHSCOPE_API_KEY，Redeploy
 ```
 
-> ⚠️ Vercel 免费层足够承载本项目；环境变量缺失会导致「生成」失败，属正常现象，补上即可。
+> ⚠️ `*.vercel.app` 在中国大陆常被校园网/宽带拦截（表现「一直加载」）。国内演示优先选方案 A。
 
-> 🌏 **国内访问提示**：`*.vercel.app` 域名在中国大陆常被校园网/宽带拦截（表现为「一直加载」）。若面试官/用户在国内，建议改用下方 **Zeabur** 部署，或在 README 嵌入演示录屏。本项目已部署在 Vercel，但为国内可达推荐 Zeabur。
+### 关于 Zeabur
 
-### 国内可达部署：Zeabur（推荐，大陆通常可直连）
+Zeabur 已**停止免费共享集群**（建项目需租用付费服务器），免费路已不通；如愿付费，租 server 后部署方式与 Vercel 一致（设同样环境变量）。
 
-Zeabur 节点位于香港/台湾，中国大陆一般能直连，部署 Next.js 与 Vercel 类似。
-
-```bash
-# 方式一（最简单）：导入 GitHub 仓库自动部署
-# 1. 先把代码推到 GitHub（见下）
-# 2. 打开 Zeabur 控制台 → 新建项目 → 导入 GitHub 仓库 game-content-copilot
-# 3. 设置环境变量 LLM_PROVIDER=qwen、DASHSCOPE_API_KEY=你的key → 部署即上线
-
-# 方式二（脚本/CI）：Zeabur CLI + Access Token 非交互部署
-# ZEBUR_TOKEN=你的token zeabur deploy --project game-content-copilot --env production
-```
-
-### 推送到 GitHub（简历必备，面试官会看代码）
+### 推送到 GitHub（简历必备）
 
 ```bash
 git remote add origin https://github.com/<你的用户名>/game-content-copilot.git
@@ -157,7 +163,7 @@ git push -u origin main
 ## 🗺 路线图
 
 - **阶段 0（已完成）**：核心闭环 + 多场景 + 灵感库 + 历史/监测 + 品牌色 + 导出
-- **阶段 1（进行中）**：Vercel 公网部署 + 落地页 + 采纳率埋点（复制/生成比）
+- **阶段 1（已完成）**：Cloudflare Pages 公网部署（国内可达）+ 落地页 + 导出；采纳率埋点待补
 - **阶段 2（规划）**：SHOULD 平台（Steam / TapTap / 贴吧 NGA / 快手 / Discord）+ 更多品类（开放世界 / SLG / 卡牌 / 模拟经营 / MMO / 乙女）
 
 ---
@@ -168,7 +174,7 @@ git push -u origin main
 > - 用 **Next.js 14 + 通义千问** 搭建 AI 内容生成工具，把一份游戏公告「一键」改写为小红书/微博/B站/抖音/视频号 5 平台原生内容包（文案/标题/配图 Prompt/标签/时段）。
 > - 设计 **正交模板架构**（平台形态骨架 × 品类语气包），以 10 套原子模板覆盖 100 种「平台×品类×场景」组合，根治多平台改写的人肉重复。
 > - 工程上落地 **限流 / 降级重试 / 60s 超时兜底 / 运行监测埋点**，单次生成 **40 秒、成本 ¥0.1 内、成功率 ≥99%**，相较人工 **提速约 180 倍**。
-> - 内置灵感库、历史回收、品牌色体系与一键演示，可直接对外演示，已在 Vercel 部署公网访问。
+> - 内置灵感库、历史回收、品牌色体系与一键演示，可直接对外演示，已做 Cloudflare Pages 兼容部署（国内可直连）。
 
 ---
 

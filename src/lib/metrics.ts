@@ -1,10 +1,9 @@
-// 最小数据监测（v0.3）
+// 最小数据监测（v0.3，Cloudflare 兼容版 v0.7）
 // 只做三件事：①成本（token 消耗→估算¥）②错误计数（结构化）③生成计数
 // 状态以文件持久化（data/metrics-state.json），确保跨路由共享；
-// 生产环境（Vercel）FS 只读/临时 → 读写静默失败，依赖 Function Logs 兜底。
+// 在无持久文件系统环境（Cloudflare Pages / Workers）自动静默降级，不影响主流程。
 
-import fs from "fs";
-import path from "path";
+import { readJson, writeJson, appendText, dataDir } from "./fs-safe";
 import type { LLMUsage } from "./llm";
 
 export interface MetricsState {
@@ -25,9 +24,8 @@ const PRICE_PER_1K: Record<string, { in: number; out: number }> = {
   "gpt-4o-mini": { in: 0.005, out: 0.015 },
 };
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const STATE_FILE = path.join(DATA_DIR, "metrics-state.json");
-const LOG_FILE = path.join(DATA_DIR, "metrics.log");
+const STATE_FILE = dataDir() + "/metrics-state.json";
+const LOG_FILE = dataDir() + "/metrics.log";
 
 function utc8DateKey(d = new Date()): string {
   return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -44,34 +42,19 @@ function newState(): MetricsState {
   };
 }
 
-function readState(): MetricsState {
-  try {
-    const raw = fs.readFileSync(STATE_FILE, "utf8");
-    const s = JSON.parse(raw) as MetricsState;
-    if (s.date !== utc8DateKey()) return newState();
-    return s;
-  } catch {
-    return newState();
-  }
+async function readState(): Promise<MetricsState> {
+  const s = (await readJson(STATE_FILE)) as MetricsState | null;
+  if (!s || typeof s !== "object" || s.date !== utc8DateKey()) return newState();
+  return s;
 }
 
-function writeState(s: MetricsState) {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(STATE_FILE, JSON.stringify(s));
-  } catch {
-    // 生产环境 FS 只读，静默跳过
-  }
+async function writeState(s: MetricsState): Promise<void> {
+  await writeJson(STATE_FILE, s);
 }
 
 function appendLog(obj: unknown) {
   if (process.env.NODE_ENV === "production") return;
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.appendFileSync(LOG_FILE, JSON.stringify(obj) + "\n");
-  } catch {
-    // 忽略
-  }
+  void appendText(LOG_FILE, JSON.stringify(obj) + "\n");
 }
 
 function round4(n: number): number {
@@ -83,26 +66,38 @@ function computeCost(usage: LLMUsage, model: string): number {
   return (usage.prompt_tokens / 1000) * p.in + (usage.completion_tokens / 1000) * p.out;
 }
 
-export function getMetricsSnapshot(): MetricsState {
-  return readState();
+export async function getMetricsSnapshot(): Promise<MetricsState> {
+  return await readState();
 }
 
-// 返回本次生成的估算成本（元），供接口回传前端展示
+// 返回本次生成的估算成本（元），供接口回传前端展示；持久化尽力而为，不阻塞主流程。
 export function recordGeneration(usage: LLMUsage, model: string): number {
   const cost = round4(computeCost(usage, model));
-  const s = readState();
-  s.totalGenerations += 1;
-  s.promptTokens += usage.prompt_tokens;
-  s.completionTokens += usage.completion_tokens;
-  s.estCost = round4(s.estCost + cost);
-  writeState(s);
-  appendLog({ kind: "gen", model, ...usage, cost, ts: Date.now() });
+  void (async () => {
+    try {
+      const s = await readState();
+      s.totalGenerations += 1;
+      s.promptTokens += usage.prompt_tokens;
+      s.completionTokens += usage.completion_tokens;
+      s.estCost = round4(s.estCost + cost);
+      await writeState(s);
+      appendLog({ kind: "gen", model, ...usage, cost, ts: Date.now() });
+    } catch {
+      /* 忽略持久化失败 */
+    }
+  })();
   return cost;
 }
 
 export function recordError(type: string): void {
-  const s = readState();
-  s.errors[type] = (s.errors[type] || 0) + 1;
-  writeState(s);
-  appendLog({ kind: "err", type, ts: Date.now() });
+  void (async () => {
+    try {
+      const s = await readState();
+      s.errors[type] = (s.errors[type] || 0) + 1;
+      await writeState(s);
+      appendLog({ kind: "err", type, ts: Date.now() });
+    } catch {
+      /* 忽略 */
+    }
+  })();
 }
